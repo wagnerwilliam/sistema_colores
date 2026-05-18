@@ -1,18 +1,86 @@
 import express from "express";
-import { leerColores, crearColor, borrarColor, actualizarColor } from "./datos.js";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+import { buscarUsuario, leerColores, crearColor, borrarColor, actualizarColor } from "./datos.js";
+
+
+
+function autorizar(request, response, next) {
+    // verificar que exista el header dentro del request.
+    // si no hay autorization ---> 401
+    // verificar token jwt
+    // si es invalido ---> 401
+    // si es valido --> guardar id en la peticion.
+    // invocar funcion next
+
+    let { authorization }  = request.headers
+
+    if (!authorization) {
+        return response.sendStatus(401);
+    }
+
+    let posibleToken = authorization.split(' '); // or splice(7);
+
+    if (posibleToken[0] != "Bearer" || !posibleToken[1]) {
+        return next(true);
+    }
+
+    jwt.verify(posibleToken[1], process.env.SECRET_KEY, (error, data) => {
+        if (error) {
+            return response.sendStatus(401);
+        }
+        request.user = data.id
+        next();
+    });
+}
 
 const server = express();
 
 server.use(express.json());
 
-server.use(express.static("./front"));
+//server.use(express.static("./front"));
 
+
+server.post("/login", async (request, response, next) => {
+    // Validar existencia de campos username y password en el json. si no existe devolver un 400 por que los datos son erroneos.
+    // Verificar existencia del usuario.
+    // Si usuario es null ---> 401
+    // Si usuario existe ----> Verificar que la contraseña sea valida
+    // Si password es incorrecto ---> 403 por que ya demostraste que existes pero tu contraseña es incorrecta.
+    // Si el password es corecto le quiero dar un token al usuario usar { _id } del usuario ---> enviarlo en JSON token
+
+    let { username, password } = request.body;
+    
+    if (username == undefined || password == undefined) {
+        next(true);
+    }
+
+    // si existe es obj sino null
+    let user = await buscarUsuario(username);
+    
+    if (!user) {
+        return response.sendStatus(401);
+    }
+
+    let is_valid = await bcrypt.compare(password, user.password);
+
+    if (!is_valid){
+        return response.sendStatus(403);
+    }
+
+    let token = jwt.sign({id : user._id}, process.env.SECRET_KEY, { expiresIn: "5m" });
+
+    response.json({token});
+
+});
+
+server.use(autorizar);
 
 // apis
 server.get("/colores", async (request, response) => {
     try {
         // obtiene colores en obj de javascript o array de objetos.
-        let colores = await leerColores();
+        let colores = await leerColores(request.user);
         // devuelve los colores en formato json.
         response.json(colores);
 
@@ -34,7 +102,7 @@ server.post("/nuevo", async (request, response, next) => {
     let valido = true;
 
     while (valido && i < rgb.length) {
-        valido = /^\d{1,3}$/.test(rgb[i]) && Number(rgb[i]) < 255;
+        valido = /^\d{1,3}$/.test(rgb[i]) && Number(rgb[i]) <= 255;
         i++;
     }
 
@@ -43,7 +111,7 @@ server.post("/nuevo", async (request, response, next) => {
     }
 
     try {
-        let _id = await crearColor({r, g, b});
+        let _id = await crearColor({r, g, b, user_id: request.user});
         response.status(201);
         response.json({ _id });
 
@@ -134,6 +202,9 @@ server.put("/actualizar/:id", async (request, response, next) => {
 
 // endpoint borrar color
 server.delete("/borrar/:id", async (request, response, next) => {
+
+    // crear algun sistema que valide que el usuario que quiere borrar el color
+    // solo pueda borrar sus colores.
 
     let {id} = request.params;
     let valido = /^[0-9a-f]{24}$/.test(id);

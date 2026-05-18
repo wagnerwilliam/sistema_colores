@@ -8,14 +8,39 @@ function connect() {
     return MongoClient.connect(process.env.MONGO_URL)
 }
 
-export function leerColores() {
+// implementar funcion buscar usuario recibe el nombre de usuario y retorna el obj de mongodb
+
+export function buscarUsuario(username){
+    return new Promise((ok, ko) => {
+        let connection = null;
+        connect()
+        .then(connectMongo => {
+            connection = connectMongo;
+            let collection = connection.db("colores").collection("usuarios");
+            return collection.findOne({ username })
+        })
+        .then(response => ok(response))
+        .catch(error => ko(error))
+        .finally(() => {
+            if (connection) {
+                connection.close();
+            }
+        });
+    })
+}
+
+// let response = await buscarUsuario("william_97")
+// console.log(response);
+
+
+export function leerColores(user_id) {
     return new Promise((ok, ko) => {
         let connection = null;
         connect()
             .then(connectMongo => {
                 connection = connectMongo;
                 let collection = connection.db("colores").collection("colores");
-                return collection.find({}).toArray();
+                return collection.find({ user_id }).toArray();
             })
             .then(colores => ok(colores))
             .catch(error => ko({ error: "Error en bbdd" }))
@@ -28,14 +53,14 @@ export function leerColores() {
     });
 }
 
-export function crearColor(objColor) {
+export function crearColor(obj) {
     return new Promise((ok, ko) => {
         let connection = null;
         connect()
             .then(connectMongo => {
                 connection = connectMongo;
                 let collection = connection.db("colores").collection("colores");
-                return collection.insertOne(objColor);
+                return collection.insertOne(obj);
             })
             .then(resultado => ok(resultado.insertedId))
             .catch(error => ko({ error: "Error en bbdd" }))
@@ -47,6 +72,9 @@ export function crearColor(objColor) {
 
     });
 }
+
+// let response = await crearColor({r: 122, g: 33, b: 55, user_id: "6a031ce6794a427fbad7079c"});
+// console.log(response);
 
 // crear funcion boorrar color recibe id | al cumplir la promesa --> 0 | 1
 
