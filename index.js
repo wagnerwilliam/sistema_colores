@@ -1,8 +1,8 @@
 import express from "express";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
+import cors from "cors";
 import { buscarUsuario, leerColores, crearColor, borrarColor, actualizarColor } from "./datos.js";
-
 
 
 function autorizar(request, response, next) {
@@ -36,12 +36,15 @@ function autorizar(request, response, next) {
 
 const server = express();
 
+server.use(cors());
 server.use(express.json());
 
 //server.use(express.static("./front"));
 
 
 server.post("/login", async (request, response, next) => {
+    //analizar la ip de la base de datos al conectar las ip de las que se van a consultar a la base de datos.
+    //y se debe subir nuevamente este proyecto a vercel pero sin documento de vercel.json
     // Validar existencia de campos username y password en el json. si no existe devolver un 400 por que los datos son erroneos.
     // Verificar existencia del usuario.
     // Si usuario es null ---> 401
@@ -68,7 +71,7 @@ server.post("/login", async (request, response, next) => {
         return response.sendStatus(403);
     }
 
-    let token = jwt.sign({id : user._id}, process.env.SECRET_KEY, { expiresIn: "5m" });
+    let token = jwt.sign({id : user._id}, process.env.SECRET_KEY, /*{ expiresIn: "5m" }*/);
 
     response.json({token});
 
@@ -141,7 +144,7 @@ server.put("/actualizar/:id", async (request, response, next) => {
     // crear un array rgb 
     let rgb = [r,g,b].map( n => {
         let isUndefined = n == undefined;
-        let valido = /^\d{1,3}$/.test(n) && Number(n) < 255;
+        let valido = /^\d{1,3}$/.test(n) && Number(n) <= 255;
         return { valido, isUndefined }
     });
     
